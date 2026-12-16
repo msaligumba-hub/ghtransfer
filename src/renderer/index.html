@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'">
+<title>GH Transfer</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon.png" class="logo" alt="">
+  <div class="brand"><b>GH Transfer</b><span>OneDrive and Google Drive</span></div>
+  <div class="spacer"></div>
+  <nav>
+    <button id="updPill" class="pill hidden"></button>
+    <button id="btnAccounts" class="ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Accounts</button>
+    <button id="btnSettings" class="ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Settings</button>
+  </nav>
+</header>
+
+<div id="updBanner" class="banner update hidden"></div>
+<div id="banner" class="banner hidden"></div>
+
+<main class="panes">
+  <section class="pane" id="paneL"></section>
+  <div class="mid">
+    <button id="toR" class="primary" disabled title="Copy the ticked items into the folder open on the right">Copy <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <button id="toL" disabled title="Copy the ticked items into the folder open on the left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Copy</button>
+    <p class="hint">Tick files or folders on one side, open the folder you want on the other side, then press Copy. Your originals are never changed.</p>
+  </div>
+  <section class="pane" id="paneR"></section>
+</main>
+
+<section class="transfers">
+  <div class="tr-head"><h3>Copies</h3><span id="jobCount" class="count hidden"></span><div class="spacer"></div><button id="btnReports" class="ghost small">Reports folder</button><button id="btnClear" class="ghost small">Clear finished</button></div>
+  <div id="jobs"><p class="empty">Nothing copied yet.</p></div>
+</section>
+
+<template id="paneTpl">
+  <div class="pane-head">
+    <span class="avatar">?</span>
+    <div class="who"><small class="prov">No account</small><select class="acct"></select></div>
+    <select class="loc"></select>
+  </div>
+  <div class="crumbs"></div>
+  <div class="toolbar">
+    <button class="up ghost small" title="Up one folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Up</button>
+    <button class="refresh ghost small">Refresh</button>
+    <button class="newfolder ghost small">New folder</button>
+    <div class="spacer"></div>
+    <span class="selinfo"></span>
+  </div>
+  <div class="listhead"><label><input type="checkbox" class="all"> Name</label><span>Size</span><span>Modified</span></div>
+  <div class="list"></div>
+</template>
+
+<dialog id="dlgSettings">
+  <form method="dialog" class="dlg">
+    <h2>Settings</h2>
+    <div class="about">
+      <img src="icon.png" alt="">
+      <div class="info"><b>GH Transfer</b> <span id="appVersion" class="muted"></span><div id="updText" class="upd"></div></div>
+      <div class="about-acts">
+        <button type="button" id="btnUpdAct" class="small primary hidden"></button>
+        <button type="button" id="btnCheck" class="small">Check for updates</button>
+      </div>
+    </div>
+    <h3>Sign-in keys</h3>
+    <p class="muted">These sign-in keys come from your own Google Cloud and Microsoft Entra setup. The setup guide shows where to find each one.</p>
+    <label>Google client ID<input name="googleClientId" autocomplete="off" spellcheck="false"></label>
+    <label>Google client secret<input name="googleClientSecret" type="password" autocomplete="off" spellcheck="false"></label>
+    <p class="links"><a href="#" data-help="googleConsole">Open Google Cloud credentials</a></p>
+    <label>Microsoft application (client) ID<input name="microsoftClientId" autocomplete="off" spellcheck="false"></label>
+    <p class="links"><a href="#" data-help="entra">Open Microsoft Entra app registrations</a></p>
+    <h3>Copying</h3>
+    <fieldset>
+      <legend>When a file with the same name is already there</legend>
+      <label class="row"><input type="radio" name="conflict" value="skip"> Skip it (good for picking up where a copy stopped)</label>
+      <label class="row"><input type="radio" name="conflict" value="rename"> Keep both (the copy gets a number, like "Report (2)")</label>
+      <label class="row"><input type="radio" name="conflict" value="replace"> Replace the one that's there</label>
+    </fieldset>
+    <label class="row"><input type="checkbox" name="convertOffice"> Turn Word, Excel and PowerPoint files into Google Docs, Sheets and Slides when copying to Google Drive</label>
+    <p class="muted small">Google Docs, Sheets and Slides always become Word, Excel and PowerPoint files when copied to OneDrive.</p>
+    <div class="dlg-actions"><button value="cancel" class="ghost">Cancel</button><button value="save" class="primary">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgAccounts">
+  <div class="dlg">
+    <h2>Accounts</h2>
+    <div id="acctList"></div>
+    <p id="signinNote" class="note hidden">Finish signing in, in the browser window that just opened. Then come back here.</p>
+    <div class="dlg-actions left">
+      <button id="addMs" class="primary">Add Microsoft account</button>
+      <button id="addG" class="primary">Add Google account</button>
+      <div class="spacer"></div>
+      <button id="closeAccounts" class="ghost">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgPrompt">
+  <form method="dialog" class="dlg">
+    <h2 class="ptitle">New folder</h2>
+    <label>Name<input name="value" autocomplete="off"></label>
+    <div class="dlg-actions"><button value="cancel" class="ghost">Cancel</button><button value="ok" class="primary">Create</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgDetails">
+  <div class="dlg wide">
+    <h2>Details</h2>
+    <div id="detailsBody"></div>
+    <div class="dlg-actions"><button id="closeDetails" class="ghost">Close</button></div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+{
+  "name": "gh-transfer",
+  "productName": "GH Transfer",
+  "version": "0.3.0",
+  "description": "Copy files between OneDrive and Google Drive, with several accounts signed in at once.",
+  "main": "src/main/main.js",
+  "author": "Greater Heights",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "release": "electron-builder --win nsis --x64 --publish always"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "art.marksph.ghtransfer",
+    "productName": "GH Transfer",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "GH Transfer",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "artifactName": "GH-Transfer-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "extraFiles": [
+      {
+        "from": "SETUP.md",
+        "to": "SETUP GUIDE.txt"
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "msaligumba-hub",
+        "repo": "ghtransfer",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/msaligumba-hub/ghtransfer.git"
+  }
+}
