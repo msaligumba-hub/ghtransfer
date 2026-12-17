@@ -35,6 +35,15 @@ function prefetching(reader, chunk) {
   };
 }
 
+// Runs fn over items, at most n at a time.
+async function pool(items, n, fn) {
+  let i = 0;
+  const run = async () => { while (i < items.length) await fn(items[i++]); };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, run));
+}
+
+const SCAN_PARALLEL = 8; // folder listings and folder creations at once
+
 const KEEP = 100; // how many problems and skipped files a progress update carries (all are kept for Details)
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -197,6 +206,9 @@ class TransferJob extends EventEmitter {
     const folders = []; // { key, parentKey, name, path }
     const files = []; // { id, src, pk, path }
     const seen = new Set();
+    let busy = 0; const waiting = [];
+    const slot = async () => { while (busy >= SCAN_PARALLEL) await new Promise((r) => waiting.push(r)); busy++; };
+    const free = () => { busy--; const r = waiting.shift(); if (r) r(); };
     const walk = async (item, parentKey, path) => {
       this.checkCancel();
       if (seen.has(item.id)) return;
@@ -206,13 +218,14 @@ class TransferJob extends EventEmitter {
         folders.push({ key, parentKey, name: this.destNameForFolder(item.name), path: path + item.name + '/' });
         let children;
         try {
-          children = await this.withWaits(() => this.src.list(item, { signal: this.signal }));
+          await slot();
+          try { children = await this.withWaits(() => this.src.list(item, { signal: this.signal })); } finally { free(); }
         } catch (err) {
           if (err.cancelled || err.stop) throw err;
           this.problem(path + item.name, err);
           return;
         }
-        for (const c of children) await walk(c, key, path + item.name + '/');
+        await Promise.all(children.map((c) => walk(c, key, path + item.name + '/')));
       } else {
         // The source file's own id, so a later scan of the same folders matches what the journal recorded.
         files.push({ id: String(item.id), src: item, pk: parentKey, path: path + item.name });
@@ -221,7 +234,7 @@ class TransferJob extends EventEmitter {
         this.emitUpdate();
       }
     };
-    for (const it of this.items) await walk(it, 'ROOT', '');
+    await Promise.all(this.items.map((it) => walk(it, 'ROOT', '')));
     return { folders, files };
   }
 
@@ -408,16 +421,25 @@ class TransferJob extends EventEmitter {
     this.state.status = 'copying';
     this.emitUpdate(true);
     const refs = { ROOT: this.destFolder };
-    for (const f of scan.folders) {
-      this.checkCancel();
-      if (!refs[f.parentKey]) continue;
-      try {
-        refs[f.key] = await this.withWaits(() => this.ensureFolder(refs[f.parentKey], f.name));
-      } catch (err) {
-        if (err.cancelled || err.stop) throw err;
-        this.problem(f.path, err);
-      }
-      this.emitUpdate();
+    const depth = new Map([['ROOT', -1]]);
+    const levels = [];
+    for (const f of scan.folders) { // parents come before their children in scan.folders
+      const d = (depth.get(f.parentKey) ?? 0) + 1;
+      depth.set(f.key, d);
+      (levels[d] = levels[d] || []).push(f);
+    }
+    for (const level of levels) {
+      await pool(level || [], SCAN_PARALLEL, async (f) => {
+        this.checkCancel();
+        if (!refs[f.parentKey]) return;
+        try {
+          refs[f.key] = await this.withWaits(() => this.ensureFolder(refs[f.parentKey], f.name));
+        } catch (err) {
+          if (err.cancelled || err.stop) throw err;
+          this.problem(f.path, err);
+        }
+        this.emitUpdate();
+      });
     }
     const files = [];
     for (const f of scan.files) {
