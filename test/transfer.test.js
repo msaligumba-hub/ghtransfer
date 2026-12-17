@@ -157,7 +157,7 @@ test('Cancel stops the copy', async () => {
     for (let i = 0; i < 6; i++) t.m.add({ name: `f${i}.bin`, data: rnd(15 * MB) });
     const [odRoot] = await t.od.roots();
     const src = await t.od.list(odRoot);
-    const job = new TransferJob({ source: { drive: t.od, items: src }, dest: { drive: t.gd, folder: { id: 'root' } } });
+    const job = new TransferJob({ source: { drive: t.od, items: src }, dest: { drive: t.gd, folder: { id: 'root' } }, options: { concurrency: 4 } });
     job.on('update', (s) => { if (s.bytesDone > 5 * MB) job.cancel(); });
     const r = await job.run();
     assert.strictEqual(r.status, 'stopped');

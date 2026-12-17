@@ -14,6 +14,27 @@ const F = require('./formats');
 const { sleep, classify } = require('./http');
 const { MemoryJournal } = require('./journal');
 
+// Reads the next chunk while the current one uploads, so downloads and uploads overlap.
+// A chunk that isn't the one expected next (after a retry) is simply read again.
+function prefetching(reader, chunk) {
+  let ahead = null; // { start, p }
+  return {
+    size: reader.size,
+    read: async (start, end, signal) => {
+      const hit = ahead && ahead.start === start ? ahead.p : null;
+      ahead = null;
+      const buf = await (hit || reader.read(start, end, signal));
+      const ns = end + 1;
+      if (ns < reader.size && !(signal && signal.aborted)) {
+        const p = reader.read(ns, Math.min(ns + chunk, reader.size) - 1, signal);
+        p.catch(() => {}); // a failure surfaces when that chunk is asked for
+        ahead = { start: ns, p };
+      }
+      return buf;
+    },
+  };
+}
+
 const KEEP = 100; // how many problems and skipped files a progress update carries (all are kept for Details)
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -33,7 +54,7 @@ class TransferJob extends EventEmitter {
     this.dst = dest.drive;
     this.destFolder = dest.folder;
     this.opts = {
-      conflict: 'skip', convertOffice: false, concurrency: 4,
+      conflict: 'skip', convertOffice: false, concurrency: 8,
       busyRetries: 5, offlineRetries: 120, retryBaseMs: 2000, maxWaitMs: 5 * MIN, ...options,
     };
     this.label = label;
@@ -319,7 +340,7 @@ class TransferJob extends EventEmitter {
       made = await this.dst.upload(destParent, {
         name, size: reader.size, mimeType: plan.mimeType, targetMime: plan.targetMime, replaceId, conflict,
         modified: src.modified || null,
-      }, reader, {
+      }, prefetching(reader, this.dst.chunk || 10 * 1024 * 1024), {
         signal: this.signal,
         session,
         onSession: (url) => { this.sessions.set(entry.id, url); this.journal.session(entry.id, url); },
