@@ -43,6 +43,7 @@ jobs:
           else
             echo "Releasing $v."
             echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$v" >> "$GITHUB_OUTPUT"
           fi
 
       - run: npm ci
@@ -51,11 +52,23 @@ jobs:
       - run: npm test
         if: steps.ver.outputs.publish != 'skip'
 
+      - name: Make the release tag (GitHub needs it to exist before the release)
+        if: steps.ver.outputs.publish == 'true'
+        shell: bash
+        run: |
+          git tag "${{ steps.ver.outputs.tag }}"
+          git push origin "${{ steps.ver.outputs.tag }}"
+
       - name: Build the installer and publish the release
         if: steps.ver.outputs.publish == 'true'
         run: npm run release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Remove the tag if publishing failed, so the next push can try again
+        if: failure() && steps.ver.outputs.publish == 'true'
+        shell: bash
+        run: git push origin ":refs/tags/${{ steps.ver.outputs.tag }}" || true
 
       - name: Build the installer only (nothing is published)
         if: steps.ver.outputs.publish == 'false'
