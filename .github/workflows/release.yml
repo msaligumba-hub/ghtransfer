@@ -1,20 +1,22 @@
-# Builds the Windows installer and attaches it to a GitHub release.
-# Runs when a release is published on GitHub. Run by hand from the Actions tab, it only
-# builds the installer and keeps it with the run, so a build can be tried without publishing.
-# The app checks these releases for updates, so each release needs a new version
-# in package.json and a matching tag, like v0.3.0.
+# Builds the Windows installer and publishes a GitHub release, by itself.
+# Runs on every push to main that changes package.json (or this file). If the version in
+# package.json has no release yet, it tests, builds and publishes v<version>; the tag is made
+# for you. If that version is already released, it does nothing.
+# Run by hand from the Actions tab, it only builds the installer and keeps it with the run.
+# The app checks these releases for updates, so raise `version` in package.json for each one.
 name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths: [package.json, .github/workflows/release.yml]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
@@ -28,32 +30,39 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Check the tag matches the version
-        if: github.event_name == 'release'
+      - name: Is this version already released?
+        id: ver
         shell: bash
         run: |
           v="v$(node -p "require('./package.json').version")"
-          if [ "$v" != "${{ github.event.release.tag_name }}" ]; then
-            echo "::error::The release tag is ${{ github.event.release.tag_name }} but package.json says $v. Use the tag $v."
-            exit 1
+          if [ "${{ github.event_name }}" != "push" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --tags origin "refs/tags/$v" >/dev/null 2>&1; then
+            echo "$v is already released, nothing to do."
+            echo "publish=skip" >> "$GITHUB_OUTPUT"
+          else
+            echo "Releasing $v."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 
       - run: npm ci
+        if: steps.ver.outputs.publish != 'skip'
 
       - run: npm test
+        if: steps.ver.outputs.publish != 'skip'
 
-      - name: Build the installer and attach it to the release
-        if: github.event_name == 'release'
+      - name: Build the installer and publish the release
+        if: steps.ver.outputs.publish == 'true'
         run: npm run release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build the installer only (nothing is published)
-        if: github.event_name != 'release'
+        if: steps.ver.outputs.publish == 'false'
         run: npm run dist:win
 
       - name: Keep the installer with this run
-        if: github.event_name != 'release'
+        if: steps.ver.outputs.publish == 'false'
         uses: actions/upload-artifact@v4
         with:
           name: GH-Transfer-installer

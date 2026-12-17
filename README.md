@@ -24,12 +24,7 @@ npm run dist:win      # build the Windows installer into dist/
 
 ## Releasing a new version
 
-1. Raise `version` in `package.json` (for example 0.3.0 to 0.3.1) and push to `main`.
-2. On GitHub, open Releases > "Draft a new release". Under "Choose a tag", type the new tag,
-   `v` plus the version (for example `v0.3.1`), and pick "Create new tag on publish".
-   Target: `main`. Add a short note on what changed, then press "Publish release".
-3. The Release workflow (Actions tab) builds the installer and attaches it to the release,
-   with `latest.yml`. Installed copies of the app find it on their next check.
-
-Use a new tag every time. A tag that doesn't match the version in `package.json` stops the
-build with a message saying which tag to use.
+Raise `version` in `package.json` (for example 0.3.1 to 0.3.2) and push to `main`. That's all.
+The Release workflow (Actions tab) tests, builds the installer, makes the tag `v` plus the
+version and publishes the release with the installer and `latest.yml`. Installed copies of the
+app find it on their next check. A push that doesn't raise the version releases nothing.
