@@ -1,7 +1,7 @@
 {
   "name": "gh-transfer",
   "productName": "GH Transfer",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Copy files between OneDrive and Google Drive, with several accounts signed in at once.",
   "main": "src/main/main.js",
   "author": "Greater Heights",
